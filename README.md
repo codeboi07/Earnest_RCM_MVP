@@ -34,7 +34,7 @@ An end-to-end pipeline for automated ICD-10 G-code assignment from clinical note
 
 ```bash
 # 1. Clone and install dependencies
-git clone https://github.com/codeboi07/Earnest_RCM_Solution.git
+git clone https://github.com/codeboi07/Earnest_RCM_MVP.git
 cd ai-coding-mvp
 uv sync
 uv add langchain-chroma langchain-openai openai rank-bm25 nltk djangorestframework python-dotenv
