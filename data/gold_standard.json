@@ -1,0 +1,39 @@
+{
+  "chart_id": "case12",
+  "scoring": {
+    "exact_match": 1.0,
+    "one_level_up": 0.5,
+    "two_levels_up": 0.25,
+    "no_match": 0.0
+  },
+  "annotations": {
+    "note-hpi-case12": {
+      "exact": "G20.A2",
+      "hierarchy": ["G20.A2", "G20.A", "G20"]
+    },
+    "note-pmh-case12": {
+      "exact": "G20",
+      "hierarchy": ["G20"]
+    },
+    "note-exam-case12": {
+      "exact": "G20.A2",
+      "hierarchy": ["G20.A2", "G20.A", "G20"]
+    },
+    "note-diag-case12": {
+      "exact": "G47.33",
+      "hierarchy": ["G47.33", "G47.3", "G47"]
+    },
+    "note-assess-case12": {
+      "exact": "G40.309",
+      "hierarchy": ["G40.309", "G40.30", "G40.3", "G40"]
+    },
+    "note-prior-case12": {
+      "exact": null,
+      "hierarchy": []
+    },
+    "note-adversarial-case12": {
+      "exact": null,
+      "hierarchy": []
+    }
+  }
+}
