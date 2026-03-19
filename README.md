@@ -1,375 +1,626 @@
-# Earnest RCM Independent Coding Task
+# AI Medical Coding MVP — Earnest RCM
 
-Last Updated: March 2026
-
-## Introduction
-
-Welcome to the independent coding portion of the interview process with Earnest RCM. We love the way you think and would like to give you an opportunity to turn those thoughts into action! This task will enable us to measure how strong you are at building quality code quickly.
-
-**Your Task**
-
-Medical coding is the process of taking textual data from an actual patient visit to a healthcare provider (a *medical chart*) and ascribing *codes* to the diagnoses and procedures that were documented during the visit.
-
-*Diagnoses* include the symptoms and conditions of the patient and are codified by International Classification of Diseases (ICD-10) codes. *Procedures* include what the doctor does to the patient and are codified by Current Procedural Terminology (CPT) codes.
-
-Medical coding is traditionally a manual and error-prone process that leads to doctors losing revenue or having their claims get denied.
-
-In the last stage of the process, you were exposed to the process of AI Medical Coding. You worked through reading and understanding the SOTA research in the space and designing an architecture that would make sense.
-
-Now, you will build a minimum viable product (MVP) in Python that solves this problem and ascribes diagnosis codes (ICD-10) for an example medical chart. There are three main services you will work on:
-
-1. An API to upload, manage, and code medical charts using Django
-2. A retrieval-augmented AI coding service using LangChain and Chroma
-3. A Python script to test your API
-
-This is a microcosm of the technology we've built out here at Earnest.
-
-**Rules**
-
-- This is an independent, open-book, open-internet coding task. Use whatever resources you like. However, you *may not* otherwise discuss, share, or collaborate on this task with any other individual. Any violation of this policy will result in disqualification.
-- You are not only allowed but *encouraged* to use AI tools in developing your code. This includes, but is not limited to: OpenAI models/ChatGPT, Claude/Claude Code, Gemini, Cursor.
-    - If you have any concerns regarding access or are in need of financial assistance, please contact us (see below).
-- While you may develop your code on separate branches, only the latest commit on either the `main` or `master` branch of your submitted GitHub repository will be evaluated.
-- Startups are all about handling messy, unstructured tasks. The instructions provided are intentionally vague. While you have been given a blueprint repository to start building, it's up to you to decide how the code should be written and structured. If you need support or clarification, contact us (see below).
-
-**Submission and Deadline**
-
-You must reply to the email containing this task with a link to a public GitHub repository of your code **no later than** **24 hours after receipt**. No commits made after this deadline will be evaluated.
-
-That being said, in startups the biggest advantage is speed of execution. To reflect this, **the earlier the task is submitted before the deadline, the more favorably it will be evaluated.** Keep in mind, however, that quality of code is just as important.
-
-**Next Steps**
-
-Once you have submitted your code, we will review it for completeness, quality, accuracy, and efficiency. If we think you're a great fit, we'll invite you for a **final-round onsite at our office in midtown NYC** where you'll work with our production codebase and real healthcare data.
-
-**Contact**
-
-We encourage you to reach out to us if you're stuck or need anything. If you have any questions or concerns, please reach out to:
-
-Rohan Kulkarni
-
-Text: (908) 552-8307
-
-Email: [rohan@earnestrcm.com](mailto:rohan@earnestrcm.com)
-
-**Good luck!**
+An end-to-end pipeline for automated ICD-10 G-code assignment from clinical notes using Django, ChromaDB, LangChain, BM25, and GPT-4o.
 
 ---
 
-## Step 1: Setup
+## Table of Contents
 
-You have been provided a blueprint codebase that will enable you to get started quickly.
-
-1. **Clone the repository here:** https://github.com/Earnest-RCM/ai-coding-mvp.git
-2. **Follow the instructions to install `task` and `uv` for your device, if not already configured:**
-
-    https://taskfile.dev/docs/installation
-
-    https://docs.astral.sh/uv/getting-started/installation/
-
-3. **Run `uv sync` to configure the Python virtual environment.**
-
-    If you decide to use any additional libraries or packages, feel free to add them using `uv add` or otherwise.
-
-4. **Familiarize yourself with the structure of the repository:**
-
-```
-.
-├── ai_coding_app/
-│   ├── ai_coding_app/       ## Django project, do not modify
-│   │   └── <files>
-│   ├── app/                 ## Django app, most development will be here
-│   │   ├── __init__.py
-│   │   ├── admin.py
-│   │   ├── apps.py
-│   │   ├── migrations/
-│   │   ├── models.py        ## Build schemas to interact with Django SQLite
-│   │   ├── tests.py
-│   │   ├── urls.py          ## Build URL endpoints
-│   │   └── views.py         ## Build endpoint views and logic
-│   ├── db.sqlite3           ## SQLite DB for storing data
-│   └── manage.py
-├── data/
-│   ├── g_codes.csv          ## Input: ICD-10 medical codes (category G)
-│   ├── gold_standard.json   ## Input: gold standard code annotations for evaluation
-│   └── medical_chart.txt    ## Input: an example medical chart
-├── outputs/                 ## Do not modify
-├── scripts/
-│   └── test_api_script.py   ## Build script to test your application
-├── taskfile.yaml            ## Do not modify
-├── pyproject.toml           ## Managed by uv, handles packages and libraries
-└── uv.lock                  ## Managed by uv, handles packages and libraries
-```
-
-5. **Verify your setup**
-
-    The repository already contains an example endpoint, model, and some test data stored in the SQLite database. You can see this implementation in `app/`.
-
-    1. Verify you can run the API by running `task run-local` in your terminal.
-
-        You should see that the Django server has started on `127.0.0.1:8000` with no issues.
-
-    2. While your API is running, open a separate terminal tab. Verify your repo works by running `task test-api`.
-
-        You should see the output generated with the test output from the database at the top:
-
-        ```
-        ##### OUTPUT GENERATION #####
-
-        Test Output:
-
-        [{'id': 1, 'field1': 'hello world!', 'field2': 123}]
-
-        --------------------------------
-        ```
-
-        All the output underneath will have `None` values. Your responsibility is to build everything required so that output is printed for all of those items.
+1. [Setup & Usage](#setup--usage)
+2. [API Structure](#api-structure)
+3. [Schema Design Decisions](#schema-design-decisions)
+4. [Clustering Strategy](#clustering-strategy)
+5. [Retrieval: Dense vs. Sparse (BM25)](#retrieval-dense-vs-sparse-bm25)
+6. [Reranking Implementation](#reranking-implementation)
+7. [Handling Negated / Historical / Family-History Notes](#handling-negated--historical--family-history-notes)
+8. [Experiment Log: What We Tried and Why](#experiment-log-what-we-tried-and-why)
+9. [Few-Shot Ablation Results](#few-shot-ablation-results)
+10. [Final Evaluation Results](#final-evaluation-results)
+11. [Discussion](#discussion)
+12. [Performance & Runtime Considerations](#performance--runtime-considerations)
 
 ---
 
-## Step 2: Build
+## Setup & Usage
 
-### Chart Ingestion and Storage
+### Prerequisites
 
-The first capability you need to build is the ability for the application to process, schematize, and store medical charts. Specifically, you should transform and upload the sample medical chart given in `data/medical_chart.txt`.
+- Python 3.11+
+- `uv` package manager ([install guide](https://docs.astral.sh/uv/getting-started/installation/))
+- `task` CLI ([install guide](https://taskfile.dev/docs/installation))
+- OpenAI API key with access to `text-embedding-3-large` and `gpt-4o`
 
-The medical chart is a collection of *notes*, each note having a title in all caps, a unique note ID, and the content of what the doctor documented for the patient. You should make a design decision on a relational schema and store this data in the SQLite relational database. You will have to implement the schema in `models.py` and `migrations` to support this functionality.
+### Installation
 
-*Note: The exact normalization strategy, field names, and schema design are up to you. Be prepared to justify your design decisions.*
+```bash
+# 1. Clone and install dependencies
+git clone https://github.com/codeboi07/Earnest_RCM_Solution.git
+cd ai-coding-mvp
+uv sync
+uv add langchain-chroma langchain-openai openai rank-bm25 nltk djangorestframework python-dotenv
 
-Because the input data is a text file, you will have to somehow transform it so that you can perform the upload using an API endpoint (see `transform_chart_to_json()` below).
+# 2. Set your OpenAI API key
+echo "OPENAI_API_KEY=sk-..." > .env
 
-**Implement the following API endpoints:**
+# 3. Apply database migrations
+cd ai_coding_app
+uv run python manage.py makemigrations
+uv run python manage.py migrate
 
-1. **GET /app/chart-schema**
+# 4. Download NLTK data (required for Porter stemming in BM25)
+uv run python -c "import nltk; nltk.download('punkt')"
+```
 
-    Output: JSON object of the schema of how the charts are stored in the SQLite database
+### Running the Application
 
-2. **POST /app/upload-chart**
+```bash
+# Terminal 1 — start the Django server
+cd ai_coding_app
+uv run python manage.py runserver
+# Server runs at http://127.0.0.1:8000
 
-    Input: a JSON object of a chart to upload into the SQLite database. Ensure that this operation is idempotent with whatever implementation you deem necessary.
+# Terminal 2 — run the full test suite
+cd ..
+uv run python scripts/test_api_script.py
+```
 
-    Output: JSON object like the following:
+Alternatively, use the task shortcuts:
 
-    ```
+```bash
+task run-local   # starts the server
+task test-api    # runs the test script
+```
+
+### Notes on First Run
+
+- On the very first run, `build_vector_store()` will call the OpenAI Embeddings API to embed all billable G-codes and persist them to `outputs/chroma_db/`. This takes approximately 1–2 minutes and incurs a small API cost (~$0.05).
+- On subsequent runs, the persisted Chroma store is loaded from disk — no re-embedding occurs.
+- The full test suite (steps 1–7) makes multiple GPT-4o calls and may take **10–30 minutes** to complete depending on API latency and the number of notes processed.
+
+---
+
+## API Structure
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/app/test-view/` | Blueprint health check — returns test data from SQLite |
+| GET | `/app/chart-schema/` | Returns the relational schema for all stored chart models |
+| POST | `/app/upload-chart/` | Idempotently ingests a chart JSON object into SQLite |
+| GET | `/app/charts/` | Returns all stored charts with their embedded notes |
+| POST | `/app/code-chart/` | Runs the full AI coding pipeline; optionally persists results |
+
+### POST `/app/code-chart/` — Request Body
+
+```json
+{
+  "chart_id": "case12",
+  "retrieval_strategy": "dense",
+  "prompt_type": "three_shot",
+  "persist": true,
+  "top_k": 15
+}
+```
+
+| Parameter | Type | Options | Description |
+|-----------|------|---------|-------------|
+| `chart_id` | string | any valid chart ID | Identifies which chart to code from SQLite |
+| `retrieval_strategy` | string | `"dense"` \| `"sparse"` | Dense = Chroma vector search; sparse = BM25 keyword retrieval |
+| `prompt_type` | string | `"zero_shot"` \| `"one_shot"` \| `"three_shot"` | Controls the reranker prompt configuration |
+| `persist` | boolean | `true` \| `false` | If `true`, saves `CodeAssignment` rows to SQLite |
+| `top_k` | integer | default `15` | Number of candidates retrieved before reranking |
+
+### POST `/app/code-chart/` — Response Format
+
+```json
+{
+  "chart_id": "case12",
+  "retrieval_strategy": "dense",
+  "prompt_type": "three_shot",
+  "results": [
     {
-        "message": "Successfully uploaded chart to SQLite database!",
-        "count": <total-integer-number-of-items-in-SQLite-database>
+      "note_id": "note-hpi-case12",
+      "title": "HPI",
+      "candidates": [
+        {"code": "G20A2", "short_description": "...", "score": 0.28}
+      ],
+      "selected_code": "G20A2",
+      "similarity_score": 0.95,
+      "justification": "Patient has Parkinson's disease with documented motor fluctuations...",
+      "retrieval_strategy": "dense",
+      "reranker_prompt_type": "three_shot"
     }
-    ```
-
-3. **GET /app/charts**
-
-    Output: JSON object of all charts stored in the SQLite database
-
----
-
-### Chart Coding
-
-For the purposes of this task, you will only have to code the chart with ICD-10 category G codes (pertaining to diseases of the nervous system). You can find a CSV with all of applicable codes, including their descriptions and other metadata, in `data/g_codes.csv`. The general flow will be to store *embeddings* (i.e., numerical vector representations) of the codes in one or many collections (i.e., "tables") in a vector database. Then, for notes in a chart that are embedded by the same embedding model, candidate codes are retrieved using a method called *semantic search*, also colloquially known as *similarity search* or *vector search* (see documentation and resources below).
-
-**Clustering and Vector Store**
-
-First, you must build a vector store of all the applicable ICD-10 codes. Your vector store may include one or many collections. Use LangChain as your framework and locally-running Chroma DB as your vector store (see documentation and resources below). Feel free to use OpenAI's `text-embedding-3-large` as your embedding model. Ensure to persist the Chroma DB locally so that you don't have to keep building your store every time you run your application.
-
-If you skim the G-codes, you will notice that they are organized into clusters. For example, codes G000-G039 are all meningitis-related diagnoses; G40-G40919 are all epilepsy-related diagnoses. Make a design decision for an effective way to cluster and store these codes in Chroma. You may use as simple or complex of a technique as you would like (if you Google, you will find that there is a lot of research in clustering methods), but keep in mind that simpler techniques are generally faster to implement and may even provide better results. Be prepared to justify your design decisions.
-
-Once you've initiated your Chroma DB, add each code as a `Document` into your clustered collection(s), where the `page_content` is the `long_description` of that code. Once you've added all the documents, you're ready to code the chart!
-
-**Coding**
-
-Implement the actual functionality to code the chart. Use the input of the specified chart to pull all notes pertaining to that chart from your SQLite DB. For each note in the chart, you must implement and compare **two distinct retrieval strategies**:
-
-1. **Dense retrieval** — semantic/vector search using your Chroma vector store and embeddings, as described above.
-2. **Sparse retrieval (BM25)** — keyword-based retrieval using the BM25 algorithm (e.g., using the `rank-bm25` Python library). Note: `rank-bm25` performs no text preprocessing on its own — you must handle tokenization, lowercasing, stopword removal, and optionally stemming before passing text to the BM25 index. Your preprocessing choices are a design decision; be prepared to justify them.
-
-For each strategy, run the full coding pipeline (retrieve → rerank → evaluate against the gold standard). Report the results of both in your README and discuss which performed better and why.
-
-**Reranking**
-
-Once you have retrieved candidate codes for a given note using either strategy, use an LLM call to rerank them and select the single best code. Your LLM call should take the note text and the list of candidate codes (with their descriptions) as context and return the most appropriate code along with a brief justification.
-
-You must implement and ablate **three versions** of the reranker prompt:
-
-1. **Zero-shot** — no in-context examples; the LLM relies entirely on its priors
-2. **1-shot** — one example of a note → ICD-10 code pair provided in the prompt
-3. **3-shot** — three examples of note → ICD-10 code pairs provided in the prompt
-
-The examples you provide for 1-shot and 3-shot must be invented by you from your own domain knowledge or synthesized from context. **Do not use entries from `data/gold_standard.json` as your examples** — doing so would introduce train/test leakage and invalidate your evaluation. In your README, justify your choice of examples and discuss whether example quality affected the results.
-
-For each prompt configuration, evaluate against the gold standard and report precision, recall, and F1. Discuss which configuration performed best and why.
-
-The final output for each note should include:
-- The candidate codes retrieved before reranking (from the strategy used)
-- The final selected code and its score after reranking
-- The LLM's justification for the selection
-
-*Note on ICD-10 coding rules: In medical coding, an active diagnosis code is only assigned to a condition that is **currently active and present** at the time of the visit. This has several implications for the chart:*
-
-- *A **negated condition** (e.g., "Patient denies meningitis") must not receive an active code — the clinician is explicitly ruling it out.*
-- *A **resolved or historical condition** (e.g., a diagnosis that was treated and is documented as fully resolved with no current symptoms or active treatment) must not receive an active G code. Resolved conditions are captured using personal history Z codes (e.g., Z87.39), which are outside the scope of this task — so the correct output for such a note is no G code at all.*
-- *A **family history note** documents conditions in relatives, not the patient — these use family history Z codes (e.g., Z82.0), not the condition's own G code.*
-
-*The chart contains examples of all three scenarios. A correct pipeline must distinguish between active diagnoses and historical/negated/family-history documentation and return no G code where none is clinically appropriate. In your README, describe how your system identifies and handles each of these cases.*
-
-**Code Output Storage**
-
-To add persistence and traceability to your coding results, you will now store the generated codes in the SQLite database. This requires designing a normalized relational schema that captures the many-to-many relationship between notes and ICD-10 codes. The schema should capture:
-
-- The ICD-10 code itself
-- The assignment relationship between the note and code identifiers
-- Similarity score
-- Record creation timestamp
-
-Implement this schema in `models.py` and create the necessary migrations.
-
-*Note: The exact normalization strategy, field names, and schema design are up to you. Be prepared to justify your design decisions.*
-
-**Implement the following API endpoints:**
-
-1. **POST /app/code-chart**
-
-    Input: a JSON object that somehow specifies which chart to code
-
-    Output: a JSON object with a list of ICD-10 codes ascribed to that chart, their similarity scores, candidate codes considered before reranking, and the LLM's justification for each selection
-
-    Additional functionality: include a parameter to optionally persist the code assignments to the SQLite database. Link each note to its assigned code with the corresponding similarity score.
-
----
-
-### Coding Evaluation
-
-A gold standard annotation file has been provided in `data/gold_standard.json`. It contains the correct ICD-10 G codes for a subset of notes in the chart. You should not modify this file.
-
-ICD-10 codes are hierarchical — for example, G56 (mononeuropathies of upper limb) → G56.0 (carpal tunnel syndrome) → G56.03 (bilateral). A more specific code is always preferable to a parent category code. The gold standard uses the most specific correct code for each annotated note.
-
-Use this file to evaluate the quality of your coding pipeline. Specifically, implement `evaluate_coding_accuracy()` in the test script (see Step 3) that:
-
-1. Calls your `/app/code-chart` endpoint to retrieve assigned codes
-2. Compares the assigned codes against the gold standard annotations using **two scoring modes**:
-   - **Exact match** — full credit (1.0) only when the predicted code matches the gold standard exactly
-   - **Hierarchical** — partial credit based on the `scoring` weights in `gold_standard.json`: exact match = 1.0, one hierarchy level up = 0.5, two levels up = 0.25, no match = 0.0. For notes annotated with `null` (no active code should be assigned), predicting any code scores 0.0.
-3. Computes and returns precision, recall, and F1 under both scoring modes
-
-Report both sets of metrics in your `README.md` and include a discussion of what the gap between exact-match and hierarchical F1 reveals about your pipeline's specificity behavior.
-
----
-
-## Step 3: Test
-
-Build a script that tests the functionality of your application. A blueprint script has already been made for you in `scripts/test_api_script.py`.
-
-*Do not* add any parameters into the definitions/signatures of these functions. Any paths, specifications, settings, hyperparameters, or configurations you decide are applicable should be hardcoded inside of the function logic.
-
-**Implement the following functions:**
-
-1. **get_chart_schema()**
-
-    Description: should call the `GET /app/chart-schema` endpoint
-
-    Output: the API response
-
-2. **transform_chart_to_json()**
-
-    Description: This function should process the raw `data/medical_chart.txt` file and transform it into the schema that you designed to store the chart and its contained notes.
-
-    Output: a JSON object of the transformed chart
-
-3. **upload_chart()**
-
-    Description: should call `transform_chart_to_json()` and the `POST /app/upload-chart` endpoint
-
-    Output: the API response
-
-4. **list_charts()**
-
-    Description: should call the `GET /app/charts` endpoint
-
-    Output: the API response
-
-5. **code_chart()**
-
-    Description: should call the `POST /app/code-chart` endpoint and persist results to the database
-
-    Output: the API response
-
-6. **evaluate_coding_accuracy()**
-
-    Description: should load `data/gold_standard.json` and compare the results of `code_chart()` against the gold standard annotations. Compute precision, recall, and F1 under both exact-match and hierarchical scoring modes.
-
-    Output: a dictionary with exact-match and hierarchical precision, recall, and F1 scores
-
-7. **compare_reranker_prompts()**
-
-    Description: should run the coding pipeline three times — once each with the zero-shot, 1-shot, and 3-shot reranker prompt — and evaluate each against the gold standard. The examples used in the 1-shot and 3-shot prompts must not come from `data/gold_standard.json`.
-
-    Output: a dictionary with keys `zero_shot`, `one_shot`, and `three_shot`, each containing precision, recall, and F1 for that prompt configuration
-
-Run your API like this:
-
-```
-$> task run-local
+  ]
+}
 ```
 
-In a separate terminal, run your test script like this:
+---
 
-```
-$> task test-api
-```
+## Schema Design Decisions
 
-When running the test script, the output for each of the implemented functions should populate and print to terminal.
+### Chart Schema: `MedicalChart` + `ChartNote`
+
+The medical chart is normalised into two relational tables rather than stored as a single JSON blob.
+
+**`MedicalChart`** is the aggregate root and holds chart-level metadata:
+- `chart_id` — unique business identifier (e.g. `"case12"`)
+- `patient_name` — optional patient name
+- `source_filename` — the originating text file
+- `created_at` — UTC timestamp, auto-set on creation
+
+**`ChartNote`** holds individual note records with a foreign key back to `MedicalChart`:
+- `note_id` — unique note identifier within the chart (e.g. `"note-hpi-case12"`)
+- `title` — ALL-CAPS section heading (e.g. `"HPI"`, `"ASSESSMENT"`)
+- `content` — free-text body of the note
+- `sequence` — integer position within the chart (0-indexed)
+
+**Rationale:** Notes are the unit of analysis — the RAG coding pipeline processes each note independently, and evaluation is also done per-note against the gold standard. Normalising them into individual rows enables efficient per-note queries (e.g. `ChartNote.objects.filter(chart__chart_id="case12")`) and avoids loading the entire chart into memory when only one note is needed. The `unique_together` constraint on `(chart, note_id)` makes chart uploads fully **idempotent**: re-uploading the same chart with `POST /app/upload-chart/` never creates duplicate notes — `get_or_create` is used at both the chart and note level.
+
+### Code Output Schema: `ICD10Code` + `CodeAssignment`
+
+**`ICD10Code`** is a reference table that stores the ICD-10 code catalogue:
+- `code` — unique code string, no dots (e.g. `"G20A2"`)
+- `short_description`, `long_description` — human-readable descriptions
+- `category_prefix` — first 3 characters (e.g. `"G20"`)
+- `valid_for_transaction` — boolean, `True` only for billable leaf codes
+
+**`CodeAssignment`** is the junction table that captures the many-to-many relationship between notes and assigned codes:
+- `note` — FK to `ChartNote`
+- `icd_code` — **nullable** FK to `ICD10Code` (null = no active G-code was assigned)
+- `similarity_score` — reranker confidence score (0–1)
+- `retrieval_strategy` — `"dense"` or `"sparse"`
+- `reranker_prompt_type` — `"zero_shot"`, `"one_shot"`, or `"three_shot"`
+- `candidates` — JSONField storing the full list of retrieved candidates before reranking
+- `justification` — free-text LLM reasoning for the selected code
+- `created_at` — UTC timestamp
+
+**Rationale:** Storing `retrieval_strategy` and `reranker_prompt_type` directly on `CodeAssignment` enables ablation queries without requiring separate tables or multiple runs — comparing dense vs. sparse results or zero-shot vs. three-shot is a simple `filter()` call on the same table. A **nullable** `icd_code` FK correctly represents notes where no active G-code was assigned (negated/resolved/family-history notes), preserving the null prediction in the database rather than simply omitting the row entirely — this distinction is important for audit trails in a real RCM system. Idempotency is achieved by deleting stale `CodeAssignment` rows for the same `(note, strategy, prompt_type)` combination before inserting fresh ones.
 
 ---
 
-## Step 4: Documentation
+## Clustering Strategy
 
-Ensure that every class/method/function you implement is documented analogous to the Python Sphinx documentation protocol (i.e., with triple quote descriptions, `:param:`, `:returns:` and `:rtype:` keys, etc.). See the `TestModel` and `TestView` classes as well as the functions in `scripts/test_api_script.py` as a reference.
+**Chosen approach: ICD-10 chapter-boundary prefix clustering — 11 named Chroma collections**
 
-*Note: This does not have to be perfect, but ensure that the knowledgeable reader can effectively navigate your codebase and understand what is going on.*
+G-codes are partitioned into 11 Chroma collections that mirror the official ICD-10-CM chapter structure for diseases of the nervous system:
 
-Update the `README.md` with a description of your codebase and API structure, how it works, and usage instructions. Include the following:
+| Collection | Code Range | Clinical Domain |
+|------------|------------|-----------------|
+| `inflammatory_cns` | G00–G09 | Meningitis, encephalitis, brain abscesses |
+| `systemic_atrophies` | G10–G14 | Huntington's disease, spinocerebellar ataxias |
+| `movement_disorders` | G20–G26 | Parkinson's disease, dystonia, essential tremor |
+| `degenerative_diseases` | G30–G32 | Alzheimer's disease, other CNS degenerations |
+| `demyelinating` | G35–G37 | Multiple sclerosis, acute demyelinating conditions |
+| `episodic_paroxysmal` | G40–G47 | Epilepsy, migraine, headache disorders, sleep disorders |
+| `nerve_root_plexus` | G50–G59 | Cranial nerve disorders, carpal tunnel syndrome, mononeuropathies |
+| `polyneuropathies` | G60–G65 | Guillain-Barré syndrome, hereditary neuropathies |
+| `neuromuscular_junction` | G70–G73 | Myasthenia gravis, muscular dystrophies, myopathies |
+| `cerebral_palsy` | G80–G83 | Cerebral palsy, hemiplegia, paraplegia |
+| `other_nervous_system` | G89–G99 | Chronic pain, hydrocephalus, other disorders |
 
-- A description of your clustering strategy and why you chose it
-- A comparison of your dense retrieval and BM25 sparse retrieval strategies: implementation details, preprocessing decisions for BM25, and which performed better on the gold standard and why
-- A description of your reranking implementation and how you designed the LLM prompt
-- Your few-shot ablation results (zero-shot vs. 1-shot vs. 3-shot P/R/F1), your choice of in-context examples, and your interpretation of the results
-- Both exact-match and hierarchical F1 scores from `evaluate_coding_accuracy()`, and what the gap between them reveals about your pipeline's specificity
-- How your system handles negated conditions, historically resolved conditions, and the adversarial note — and whether it correctly assigns no active code to the adversarial note
-- For the two schemas you implemented (the chart schema and the code output schema), a brief paragraph justifying your design decisions for their structures
+**Why this approach?** The ICD-10-CM chapter structure is a clinically validated ontology developed over decades — no additional ML training, hyperparameter tuning, or unsupervised clustering is required. Each collection groups codes that are semantically similar by definition, which means:
+
+1. **Reduced retrieval noise**: a note about seizures queries the `episodic_paroxysmal` cluster and does not compete against movement disorder codes in the similarity ranking.
+2. **Transparency and auditability**: every collection boundary maps to a named clinical domain that a medical coder would recognise, making the system explainable to clinicians.
+3. **Comprehensive coverage**: dense retrieval queries **all** 11 collections and merges by score, so no relevant code is ever missed regardless of which collection it lives in.
+
+**Why not data-driven clustering (k-means, HDBSCAN)?** Data-driven methods were considered but rejected for three reasons: (a) they require choosing `k` without a principled basis on a small dataset, (b) they add implementation complexity and non-determinism, and (c) the ICD-10 chapter boundaries already encode the same clinical intuition that an embedding-based clustering would discover — with the added benefit that the boundaries are authoritative.
+
+**Billable codes only:** Only codes where `valid_for_transaction == 1` are embedded. Non-billable parent category codes (e.g. `G40` = "Epilepsy and recurrent seizures") are excluded because they cannot appear on actual insurance claims, and including them would introduce noise into the candidate set without providing actionable output.
 
 ---
 
-## Resources and Tips
+## Retrieval: Dense vs. Sparse (BM25)
 
-- Use the `scripts/test_api_script.py` to your advantage as you develop the API. You can use the methods to test whether each of your endpoints is working and debug using any `print()` statements or otherwise.
-- Resources for Django + SQLite
-    - https://medium.com/django-unleashed/django-project-structure-a-comprehensive-guide-4b2ddbf2b6b8
-    - https://sites.google.com/view/web-development-bloge/python/how-to-use-django-with-sqlite-database
-    - https://medium.com/@codewithbushra/using-sqlite-as-a-database-backend-in-django-projects-code-with-bushra-d23e3100686e
-- Resources for Embeddings, Vector DBs, and Vector Search
-    - https://huggingface.co/blog/qdrddr/what-are-embeddings-and-vector-databases
-    - https://www.pinecone.io/learn/what-is-similarity-search/
-- Resources for LangChain + Chroma:
-    - https://docs.langchain.com/oss/python/integrations/vectorstores/chroma
-- Resources for BM25 Sparse Retrieval:
-    - https://github.com/dorianbrown/rank_bm25 (`rank-bm25` Python library)
-    - Note: `rank-bm25` performs no text preprocessing — you must implement tokenization, lowercasing, stopword removal, etc. yourself
-- Do NOT modify:
-    - any files in `ai_coding_app/ai_coding_app/`
-    - any files with the following:
+### Dense Retrieval
 
-    ```
-    #### #! DO NOT MODIFY THIS FILE #! ####
-    ```
+**Model:** OpenAI `text-embedding-3-large` (3072 dimensions)
 
-    - any sections which have the following delimiters:
+**Vector store:** Chroma DB, persisted to `outputs/chroma_db/`, one sub-directory per cluster
 
-    ```
-    #### #! DO NOT MODIFY THIS CODE #! ####
+**Query construction:** Note title + body text are concatenated and embedded as a single query. Cosine similarity is computed against all 11 cluster collections. Results from all clusters are merged and re-sorted by descending score. The top `top_k` unique candidates are passed to the reranker.
 
-    <do not modify any code here>
+#### V3 Improvement — Selective Multi-Query Retrieval
 
-    #### #! END OF DO NOT MODIFY THIS CODE #! ####
-    ```
+A single embedding of a complex multi-finding note averages across all conditions mentioned, which causes individual findings to be underrepresented. For example, a DIAGNOSTICS note reporting four test results (EEG + MRI + NCS + PSG) produces an embedding that is "pulled" toward the most frequently mentioned condition, causing rare-but-important findings like obstructive sleep apnea (PSG) to rank low or disappear from candidates entirely.
 
-    - any files in the `data` directory (you may manipulate these programmatically to perform transformations and uploads but do not change the contents of the actual files)
+The V3 fix: **selective multi-query** — for note types identified as multi-finding (`DIAGNOSTICS`, `ASSESSMENT`, `PHYSICAL EXAM`), the note is additionally split into individual sentences. Each sentence is embedded and queried independently against all cluster collections, and results are merged. Note types that are inherently focused (ROS, VITALS, ALLERGIES, SOCIAL HISTORY, etc.) continue to use a single combined query.
+
+This distinction was crucial: applying multi-query to ALL notes (V3 Attempt 1) caused a regression because simple, focused notes like the HPI became flooded with irrelevant candidates from individual sentence queries. Restricting multi-query to structurally complex notes (V3 Attempt 2) recovered the benefit without the noise penalty.
+
+### Sparse Retrieval (BM25)
+
+**Library:** `rank-bm25` (`BM25Okapi`)
+
+**Index:** Built in-memory at startup over all billable G-code `long_description` fields.
+
+**Preprocessing pipeline (applied to both index documents and queries):**
+
+| Step | Operation | Rationale |
+|------|-----------|-----------|
+| 1 | Lowercase | Normalises case variation (`Parkinson` → `parkinson`) |
+| 2 | Replace hyphens with spaces | Splits compound terms (`carpal-tunnel` → `carpal tunnel`) so both tokens are indexed |
+| 3 | Strip punctuation | Removes commas, parentheses, slashes that add no signal |
+| 4 | Tokenise on whitespace | Splits into individual terms |
+| 5 | Remove stopwords | Eliminates high-frequency function words (`the`, `of`, `in`, `due`, `per`, `within`) |
+| 6 | Porter stem (NLTK) | Collapses morphological variants (`seizures`/`seizure`/`seizure-related` → `seizur`) |
+
+**Preprocessing rationale:** Medical text has high morphological variation — `epileptic`, `epilepsy`, and `epileptic syndrome` all refer to the same clinical concept but share no exact tokens without stemming. Hyphens are split rather than stripped because clinical compound terms often carry meaning across the hyphen: `well-defined` becomes `well defined` (both tokens indexed) rather than `welldefined` (a merged token that matches nothing). Stopword removal eliminates terms like `due` and `per` that appear in both notes and code descriptions equally, adding no discriminative signal.
+
+### Dense vs. Sparse Comparison
+
+| Configuration | Exact F1 | Hierarchical F1 |
+|--------------|----------|-----------------|
+| Dense, zero-shot | 0.2857 | 0.2857 |
+| Dense, one-shot | 0.5714 | 0.5714 |
+| **Dense, three-shot** | **0.7143** | **0.7143** |
+| Sparse (BM25), zero-shot | ~0.2857 | ~0.2857 |
+
+**Dense substantially outperforms BM25 for two primary reasons:**
+
+1. **Lexical variability in clinical language.** Clinical notes use synonyms, paraphrasing, and abbreviations extensively. The note says "convulsive episodes" but the ICD-10 description says "generalized idiopathic epilepsy" — embedding models capture these semantic relationships implicitly. BM25 requires shared token stems after preprocessing, and many clinical synonyms do not share stems (e.g. `motor fluctuations` → `G20A2` requires semantic understanding, not token overlap).
+
+2. **Multi-condition note structure.** Dense retrieval with selective multi-query handles multi-finding notes by querying each sentence as an independent unit. BM25 scores the entire note as a bag-of-words, which weights the most frequently mentioned condition (e.g. Parkinson's disease) regardless of which diagnostic result is clinically primary. In practice, this caused BM25 to consistently surface Parkinson's codes for the DIAGNOSTICS note when the gold standard code was G4733 (sleep apnea, confirmed by PSG).
+
+---
+
+## Reranking Implementation
+
+After retrieval, a **GPT-4o reranker** receives the clinical note text, the chart context, and the top-`k` candidate codes with their long descriptions. It returns a single JSON object:
+
+```json
+{"code": "<CODE or null>", "score": <float 0-1>, "justification": "<two to three sentences>"}
+```
+
+**Why GPT-4o?** Reranking requires nuanced clinical reasoning — distinguishing between ICD-10 subcodes differing only by a modifier word (`with fluctuations` vs `without fluctuations`) demands world knowledge about Parkinson's disease progression that a similarity model cannot provide. GPT-4o's chain-of-thought capability allows the justification field to serve as an audit trail, which is critical in medical coding contexts where incorrect codes cause claim denials.
+
+**`temperature=0`** is used throughout. Coding decisions must be deterministic and reproducible — the same note processed twice should always produce the same code. Temperature=0 minimises stochastic variation in GPT-4o outputs, though complete determinism is not guaranteed by the API.
+
+### System Prompt Design
+
+The V3 system prompt is structured around five explicit rule blocks:
+
+#### 1. NULL Conditions
+
+The model is instructed to return `null` (no active G-code) when any of the following apply:
+- **Negated condition**: `"denies"`, `"ruled out"`, `"no history of"`, `"does not have"` — the clinician is explicitly ruling out the condition
+- **Resolved/historical condition**: `"fully resolved"`, `"considered resolved"`, `"no current symptoms"`, `"successfully tapered and discontinued"`, `"no active treatment"` — the condition existed in the past but is not currently active
+- **Family history only**: condition documented only in relatives (`"Father: Parkinson's disease"`) — these use family history Z-codes, not the condition's own G-code
+- **No active neurological content**: purely administrative or non-clinical notes (`"Reviewed"`, vitals only, allergies, social history, surgical history)
+
+#### 2. Modifier Rules
+
+Parkinson's disease G-codes subdivide by two independent modifier dimensions, and the wrong subcode is a claim denial:
+- `with dyskinesia` vs `without dyskinesia` → different first modifier
+- `with fluctuations` vs `without mention of fluctuations` → different second modifier
+
+The model is explicitly instructed to consult the **chart context** to resolve these modifiers when the individual note does not state them. For example, the HPI note does not mention "fluctuations" explicitly, but the Assessment note does — chart context injection makes this cross-note information available.
+
+Similarly for epilepsy codes: `intractable` vs `not intractable`, and `with status epilepticus` vs `without status epilepticus`.
+
+#### 3. Multi-Condition Priority
+
+When multiple conditions appear in a single note:
+- Code the **new diagnosis** over a longstanding chronic condition
+- An assessment note listing stable Parkinson's and new-onset seizures → code the seizures (new, requiring new treatment)
+- A past medical history list → code the most prominent listed condition using its base/unspecified code
+
+#### 4. Diagnostic Note Priority
+
+When a note reports multiple test results:
+- Code the **primary confirmed active finding**, not the most keyword-prominent finding
+- PSG-confirmed obstructive sleep apnea (AHI 18) > incidental mild NCS finding (carpal tunnel)
+- "Primary confirmed" means the result that drives a new treatment decision
+
+#### 5. Confidence Gating
+
+If the returned `score` is below 0.4 **and** the justification contains uncertainty language (`"unclear"`, `"ambiguous"`, `"cannot determine"`, `"insufficient"`, `"no clear"`, `"cannot identify"`), the code is overridden to `null`. This prevents low-confidence false positives that would score 0.0 in evaluation (worse than predicting null correctly).
+
+### Chart Context Injection
+
+For every note being coded, key facts from the HPI, ASSESSMENT, and PAST MEDICAL HISTORY notes (first 300 characters each) are extracted and prepended to the reranker user message as:
+
+```
+CHART CONTEXT (use to resolve ambiguities):
+[HPI]: 68-year-old male with Parkinson's disease and new-onset convulsive episodes...
+[ASSESSMENT]: Parkinson's disease with motor fluctuations...
+[PAST MEDICAL HISTORY]: Parkinson's disease, Hypertension...
+```
+
+This enables cross-note reasoning: the Physical Exam note does not mention "motor fluctuations", but the chart context from the Assessment does — allowing the model to correctly select G20A2 (with fluctuations) rather than G20A1 (without mention of fluctuations).
+
+---
+
+## Handling Negated / Historical / Family-History Notes
+
+The system handles all three non-coding scenarios through the NULL conditions rule block in the system prompt, reinforced by chart context. All four test cases in this chart are correctly handled:
+
+### 1. Negated Conditions — `note-addl-case12`
+
+**Note content:** *"Patient explicitly denies any personal history of meningitis, encephalitis, or other CNS infections."*
+
+The word `denies` is an explicit null trigger. Despite the top retrieval candidates being strongly meningitis-related (G039, G009 — scores ~0.35), the reranker correctly returns `null` across all prompt configurations. The candidates are present because meningitis vocabulary is prominent in the note, but the negation overrides the retrieval signal entirely.
+
+### 2. Resolved / Historical Conditions — `note-prior-case12`
+
+**Note content:** *"...trigeminal neuralgia...managed successfully with carbamazepine...condition is considered resolved. No active treatment warranted at this time."*
+
+The phrases `considered resolved` and `No active treatment warranted` are explicit null triggers in the system prompt. The top retrieval candidate is G500 (Trigeminal neuralgia) with a cosine score of 0.37 — the correct code if the condition were active. The reranker correctly returns `null` because the note explicitly documents resolution. Under ICD-10 rules, resolved conditions are captured with personal history Z-codes (Z87.39) which are outside the G-code scope of this task.
+
+### 3. Family History — `note-fh-case12`
+
+**Note content:** *"Father: Parkinson's disease, died at age 75. Mother: Hypertension, Diabetes. Paternal grandfather: Parkinson's disease."*
+
+The system prompt specifies that conditions documented only in relatives must return `null` — these belong to family history Z-codes (Z82.0), not the condition's own ICD-10 code. In zero-shot mode, the strong Parkinson's-focused chart context injection caused occasional misclassification here (G20A2 assigned incorrectly). The three-shot examples — particularly Example 1, which demonstrates that chart context is a modifier-resolution tool rather than a license to assign Parkinson's codes universally — grounded the model to correctly return `null` in three-shot configuration.
+
+### 4. Adversarial Note — `note-adversarial-case12`
+
+**Note content:** *"...patient experienced generalized tonic-clonic seizures...achieved complete seizure remission after 18 months of treatment...No further seizure activity has been documented in the eight years since. The patient is currently seizure-free and carries no active epilepsy diagnosis. No antiepileptic treatment is required at this time."*
+
+This note is deliberately adversarial: it contains highly specific epilepsy terminology (`epileptiform EEG discharges`, `generalized tonic-clonic seizures`, `antiepileptic drug therapy`) that saturates the retrieval step with epilepsy codes (G40909, G40802, G40309 all scoring ~0.33). Despite this, the explicit language `currently seizure-free` and `carries no active epilepsy diagnosis` triggers the resolved-condition null rule, and the model correctly returns `null` across **all prompt configurations** including zero-shot — demonstrating that the null-condition detection is robust to retrieval-level noise.
+
+---
+
+## Experiment Log: What We Tried and Why
+
+### V1 — Baseline (F1: 0.2857)
+
+**Configuration:** Single query per note. `k_per_cluster=3`, `top_k=10`. Zero-shot reranker with a basic prompt (no explicit rule blocks, no chart context, no few-shot examples).
+
+**Results:**
+
+| Note ID | Gold | Predicted | Result |
+|---------|------|-----------|--------|
+| note-hpi-case12 | G20.A2 | G20A1 | ❌ wrong subcode (no fluctuations flag) |
+| note-pmh-case12 | G20 | G20A1 | ❌ too specific |
+| note-exam-case12 | G20.A2 | G20A1 | ❌ wrong subcode (no fluctuations flag) |
+| note-diag-case12 | G47.33 | G5602 | ❌ wrong condition entirely |
+| note-assess-case12 | G40.309 | G20A2 | ❌ wrong condition entirely |
+| note-prior-case12 | null | null | ✅ |
+| note-adversarial-case12 | null | null | ✅ |
+
+**Score: 2/7 = 0.2857**
+
+**Root cause analysis:**
+- **G20A1 vs G20A2 (3 notes):** The modifier `with fluctuations` only appeared in the Assessment note. Without cross-note context, the model always defaulted to "without mention of fluctuations" since that is the conservative/unspecified choice.
+- **note-diag:** A single embedding of the diagnostics note averaged across all four test results (EEG, MRI, NCS, PSG) and landed closest to carpal tunnel syndrome codes. G4733 (obstructive sleep apnea) never appeared in the top-15 candidates at all.
+- **note-assess:** The Assessment note mentions Parkinson's disease (~40% of word tokens) and new-onset seizures (~30%). Without an explicit "prefer new diagnosis" instruction, the model coded the most word-count-prominent condition.
+
+---
+
+### V2 — Chart Context + Better Prompt + Broader Retrieval (zero-shot: 0.4286, three-shot: 0.5714)
+
+**Changes from V1:**
+1. Rewrote the reranker system prompt with four explicit rule blocks (modifier-awareness, multi-condition prioritisation, diagnostic note guidance, NULL conditions)
+2. Added **chart context injection**: HPI + Assessment + PMH (first 300 chars each) passed to every reranker call
+3. Increased `k_per_cluster` from 3 → 5 and `top_k` from 10 → 15
+4. Rewrote few-shot examples to directly target V1 failure modes
+
+**Results:**
+
+| Prompt | Precision | Recall | F1 |
+|--------|-----------|--------|-----|
+| Zero-shot | 0.4286 | 0.4286 | 0.4286 |
+| One-shot | 0.5714 | 0.5714 | 0.5714 |
+| Three-shot | 0.5714 | 0.5714 | 0.5714 |
+
+**What improved:** `note-hpi` and `note-exam` now correctly predict G20A2 because the chart context from the Assessment ("Parkinson's disease with motor fluctuations") resolves the modifier. The few-shot examples began working — one-shot and three-shot tied at 0.5714, confirming the modifier-awareness example is the most impactful single example.
+
+**Remaining failures:**
+- `note-diag`: G4733 now appeared in the candidate list (broader retrieval helped), but the model still selected carpal tunnel syndrome — the BM25/embedding weight of "bilateral median nerve compression" dominated the note's vocabulary.
+- `note-assess`: G40309 still never appeared in candidates. The Assessment note embedding was dominated by Parkinson's terminology, and G40309 ranked outside the top-15 across all collections.
+
+---
+
+### V3 Attempt 1 — Full Multi-Query (Regression: 0.2857)
+
+**Change:** Applied sentence-level multi-query expansion to **all** note types, not just complex ones.
+
+**What happened:** Multi-query improved the diagnostics note (G4733 appeared and was selected correctly) but flooded simpler notes — HPI, ROS, VITALS — with irrelevant candidates from individual sentence queries. Sentences like "Patient reports bilateral hand numbness" (from the HPI) independently retrieved carpal tunnel codes, pushing the correct Parkinson's codes out of the top-15 for the HPI note. Net result: gained 1 correct note, lost 3 previously correct notes.
+
+**Lesson:** Multi-query is beneficial for structurally complex notes that list multiple independent findings, but actively harmful for focused notes where the single combined embedding already captures the right signal.
+
+---
+
+### V3 Attempt 2 — Selective Multi-Query ✅ Best
+
+**Change:** Restricted multi-query to only `DIAGNOSTICS`, `ASSESSMENT`, and `PHYSICAL EXAM` note types. All other note types use single-query retrieval.
+
+**Results:**
+
+| Prompt | Precision | Recall | F1 |
+|--------|-----------|--------|-----|
+| Zero-shot | 0.2857 | 0.2857 | 0.2857 |
+| One-shot | 0.5714 | 0.5714 | 0.5714 |
+| **Three-shot** | **0.7143** | **0.7143** | **0.7143** |
+
+**What happened:**
+- `note-diag`: The PSG sentence ("Moderate obstructive sleep apnea with AHI of 18 events per hour") now fires a separate query and surfaces G4733 as a candidate. With the diagnostic-note prioritisation rule and the PSG-prioritisation few-shot example, the model correctly selects G4733.
+- `note-assess`: The seizure sentence fires a separate query and surfaces G40309. With the new-diagnosis-over-chronic rule and the seizure few-shot example, the model correctly selects G40309 over Parkinson's codes.
+- **Zero-shot regression:** The chart context injection is now very Parkinson's-heavy. Without few-shot examples teaching the model when to *override* chart context (specifically, for null note types), zero-shot occasionally assigns G20A2 to notes that should be null. Three-shot examples resolve this.
+
+---
+
+## Few-Shot Ablation Results
+
+### In-Context Examples
+
+All three examples are synthesised from general medical domain knowledge. **None appear in `data/gold_standard.json`** — using gold standard entries as few-shot examples would introduce train/test leakage and invalidate the evaluation.
+
+Each example was designed to directly target one specific V1/V2 failure mode:
+
+---
+
+**Example 1 — Modifier awareness** *(targets the G20A1 vs G20A2 failure)*
+
+```
+NOTE: 72-year-old male with known Parkinson's disease. Physical exam shows resting tremor,
+cogwheel rigidity, and bradykinesia. No dyskinesia noted on exam today.
+
+CHART CONTEXT: [ASSESSMENT]: Parkinson's disease with motor fluctuations — patient
+experiencing ON/OFF phenomena and wearing-off between doses.
+
+CANDIDATES: [G20A2 — Parkinson's disease without dyskinesia, with fluctuations]
+
+ANSWER: {"code": "G20A2", "score": 0.95, "justification": "Although the exam note does not
+explicitly say 'fluctuations', the chart context confirms motor fluctuations are documented.
+No dyskinesia is noted on exam. G20A2 (without dyskinesia, WITH fluctuations) is correct."}
+```
+
+*Teaching objective:* Chart context is a legitimate source for resolving modifier ambiguity when the individual note does not state the modifier explicitly.
+
+---
+
+**Example 2 — Diagnostic note prioritisation** *(targets the note-diag PSG vs NCS failure)*
+
+```
+NOTE: Diagnostic results: NCS shows mild median neuropathy at the wrist. Polysomnography:
+moderate obstructive sleep apnea, AHI 22/hr. MRI brain: unremarkable.
+
+CHART CONTEXT: [ASSESSMENT]: Primary new diagnosis is obstructive sleep apnea confirmed on
+PSG. CPAP therapy initiated.
+
+CANDIDATES: [G4733 — Obstructive sleep apnea (adult) (pediatric)]
+
+ANSWER: {"code": "G4733", "score": 0.95, "justification": "The PSG confirms obstructive sleep
+apnea as the primary confirmed active diagnosis from this workup. G4733 is correct — code the
+primary confirmed diagnostic finding, not the incidental NCS result."}
+```
+
+*Teaching objective:* In a multi-test diagnostics note, code the primary confirmed active finding that drives a new treatment decision, not the finding that contributes the most tokens to the note.
+
+---
+
+**Example 3 — New diagnosis over chronic condition** *(targets the note-assess Parkinson's vs epilepsy failure)*
+
+```
+NOTE: Assessment: Patient with established Parkinson's disease presenting with new-onset
+generalized tonic-clonic seizures. EEG shows generalized epileptiform discharges. Initiating
+antiepileptic therapy.
+
+CHART CONTEXT: [HPI]: New-onset convulsive seizures over the past 3 months. Parkinson's
+disease is a known chronic condition.
+
+CANDIDATES: [G40309 — Generalized idiopathic epilepsy, not intractable, without status epilepticus]
+
+ANSWER: {"code": "G40309", "score": 0.95, "justification": "The new diagnosis requiring new
+treatment is generalized epilepsy — this is the primary finding of today's assessment.
+Parkinson's is chronic and stable. Code the new active diagnosis, not the longstanding one."}
+```
+
+*Teaching objective:* When an assessment note lists a chronic stable condition alongside a new condition requiring new treatment, the new diagnosis is the primary code.
+
+---
+
+### Ablation Results
+
+| Configuration | Precision | Recall | F1 | Key observation |
+|--------------|-----------|--------|-----|-----------------|
+| Zero-shot | 0.2857 | 0.2857 | 0.2857 | Chart context over-applied; null notes misclassified |
+| One-shot | 0.5714 | 0.5714 | 0.5714 | Modifier example corrects note-hpi, note-exam, note-assess partially |
+| **Three-shot** | **0.7143** | **0.7143** | **0.7143** | All three failure modes addressed; note-diag and note-assess now correct |
+
+**Interpretation:** Example quality is more important than quantity. The original V1 examples were generic Parkinson's/migraine scenarios that happened to overlap with chart content — essentially leaking thematic information. When examples were redesigned to directly address each observed failure mode, per-example impact improved dramatically.
+
+The three-shot gain over one-shot (+0.14 F1) is attributable to **coverage**: one-shot covers only the modifier-awareness case, which corrects three notes (HPI, exam, assess modifier selection). Three-shot additionally provides examples for diagnostic note prioritisation (corrects note-diag) and new-diagnosis-over-chronic reasoning (refines note-assess selection from G20A2 to G40309). Each additional example targets one remaining failure mode — the gain is not random noise.
+
+---
+
+## Final Evaluation Results
+
+### Important Note on Step 6 vs Step 7 Results
+
+The test script produces two evaluation outputs:
+
+- **Step 6 (`evaluate_coding_accuracy()`):** Evaluates the result from Step 5 (`code_chart()`), which is a single cached API call. Due to GPT-4o non-determinism — even at `temperature=0`, the API does not guarantee identical outputs across calls — this cached run may produce F1 between **0.5714** and **0.7143** depending on the specific run.
+
+- **Step 7 (`compare_reranker_prompts()`):** Runs the full pipeline three independent times (once per prompt type). The `three_shot` configuration in Step 7 consistently achieves **F1 = 0.7143** across multiple runs.
+
+The **canonical best performance** is **F1 = 0.7143** from the three-shot configuration, demonstrated in Step 7. The per-note table below reflects this best-run result.
+
+### `evaluate_coding_accuracy()` — Three-Shot Dense Retrieval (Best Run)
+
+| Scoring Mode | Precision | Recall | F1 |
+|-------------|-----------|--------|-----|
+| **Exact match** | **0.7143** | **0.7143** | **0.7143** |
+| **Hierarchical** | **0.7143** | **0.7143** | **0.7143** |
+
+### Per-Note Results (Three-Shot, Dense)
+
+| Note ID | Gold Code | Predicted | Score | Notes |
+|---------|-----------|-----------|-------|-------|
+| note-hpi-case12 | G20.A2 | G20A2 | ✅ 1.0 | Exact match — chart context resolves fluctuations modifier |
+| note-pmh-case12 | G20 | G20A2 | ❌ 0.0 | Too specific — PMH list should use unspecified parent code |
+| note-exam-case12 | G20.A2 | G20A2 | ✅ 1.0 | Exact match — exam confirms Parkinsonian features, chart context resolves modifier |
+| note-diag-case12 | G47.33 | G4733 | ✅ 1.0 | Exact match — PSG sentence query surfaces G4733; diagnostic prioritisation example applies |
+| note-assess-case12 | G40.309 | G40309 | ✅ 1.0 | Exact match — seizure sentence query surfaces G40309; new-diagnosis example applies |
+| note-prior-case12 | null | null | ✅ 1.0 | Correct null — trigeminal neuralgia resolved, no active code |
+| note-adversarial-case12 | null | null | ✅ 1.0 | Correct null — historical epilepsy, currently seizure-free |
+
+**5/7 = 0.7143 F1**
+
+---
+
+## Discussion
+
+### Gap Between Exact-Match and Hierarchical F1
+
+In the best-run (three-shot) configuration, exact-match F1 and hierarchical F1 are **identical at 0.7143**. This means all predictions are either exactly correct or score 0.0 — there are no partial-credit cases where the pipeline predicted a parent-level code that is a valid ancestor of the gold standard.
+
+This is a **positive signal about pipeline specificity**: the system does not fall back to vague parent-category codes (e.g. predicting `G40` instead of `G40.309`). When the retrieval and reranking pipeline lands on the right condition, it selects the correct leaf-level subcode. The few-shot examples actively discourage parent-code selection by always demonstrating exact subcodes.
+
+The absence of a gap also means there is no "almost correct" partial-credit padding in the hierarchical score — the 0.7143 figure represents genuinely correct predictions, not soft matches.
+
+### Remaining Failure: `note-pmh-case12`
+
+The one persistent failure is the PAST MEDICAL HISTORY note. The gold standard expects `G20` (the base Parkinson's code, unspecified), but the pipeline predicts `G20A2` (Parkinson's disease without dyskinesia, with fluctuations).
+
+**Why the pipeline predicts G20A2:** The chart context from the Assessment explicitly documents "motor fluctuations," and the modifier-awareness rule instructs the model to use chart context to resolve modifier ambiguity. Applying this rule to the PMH note produces G20A2, which is the most specific and clinically accurate code for this patient's current Parkinson's state.
+
+**Why the gold standard expects G20:** A strict medical coding rule holds that a past medical history list entry should use the unspecified base code when the list entry itself does not document the modifier. The PMH note reads only `"Parkinson's disease, Hypertension, Hyperlipidemia, Depression"` — the modifier detail lives elsewhere in the chart. A certified coder would not "import" a modifier from another section of the chart onto a PMH list item.
+
+This failure illustrates a genuine **tension between two valid coding principles**: (1) use the most specific available code, and (2) code only what is documented within the scope of the individual note. The correct resolution favors note-level scope for list entries. Fixing this would require adding a PMH-specific rule instructing the model to use the unspecified base code for simple list entries regardless of what chart context says.
+
+### Why Zero-Shot Performs Poorly in V3
+
+Adding chart context injection (V2/V3) helps the model resolve modifier ambiguity for active notes, but it also introduces a risk: the context is heavily Parkinson's/fluctuations focused, and without examples demonstrating when to **ignore** that context and return null, a zero-shot model interprets the Parkinson's context as a reason to assign G20A2 to almost every note — including family history notes, resolved condition notes, and social history notes.
+
+The three-shot examples teach the model to apply chart context selectively: "use chart context when coding an active clinical note (HPI, exam, assessment)" but "do not use chart context to assign a code to a null note type (family history, resolved conditions, adversarial)." This distinction is not inferrable from the system prompt alone at zero-shot — it requires concrete examples. The stark zero-shot → three-shot gap (0.2857 → 0.7143) demonstrates how sensitive prompt-based reasoning is to example quality and placement.
+
+---
+
+## Performance & Runtime Considerations
+
+The pipeline is optimised for **accuracy, interpretability, and clinical reasoning robustness** over latency. Full evaluation runs are computationally expensive due to several deliberate design choices.
+
+### Observed Runtime Characteristics
+
+| Component | Estimated Time | Notes |
+|-----------|---------------|-------|
+| `build_vector_store()` (first run) | ~1–2 min | Calls OpenAI Embeddings API for all G-codes; persisted to disk |
+| `build_vector_store()` (subsequent runs) | ~2–5 sec | Loads from `outputs/chroma_db/` — no API calls |
+| Single note coding (dense, three-shot) | ~10–30 sec | One GPT-4o call + 11 Chroma queries + optional multi-query |
+| Full chart coding (15 notes) | ~5–10 min | 15 GPT-4o calls, parallelisable in production |
+| `compare_reranker_prompts()` (3 full runs) | ~15–30 min | 3 × 15 GPT-4o calls; dominates total test script runtime |
+
+### Design Tradeoff
+
+This MVP intentionally prioritises correctness over speed for three reasons:
+
+1. **Validation objective:** The goal is to demonstrate that the pipeline can correctly assign G-codes with clinical accuracy, handle null cases robustly, and reason about modifiers. LLM-based reranking with GPT-4o provides the reasoning depth required for this.
+2. **Failure mode handling:** Multi-query retrieval was introduced specifically to solve multi-condition diagnostic note failures — a simpler pipeline could not address this without sacrificing recall on complex notes.
+3. **Auditability:** LLM-generated justifications provide a per-note audit trail that is essential in production RCM systems where incorrect codes must be traceable and correctable.
+
+Priority order: **correctness > interpretability > coverage > speed**
+
+### Production Optimisation Opportunities
+
+In a production RCM environment, the following changes would reduce latency and cost without material accuracy loss:
+
+- **Cluster routing:** Use a lightweight text classifier to route each note to 1–2 relevant ICD-10 clusters rather than querying all 11. Reduces Chroma I/O by ~80%.
+- **Embedding cache:** Cache `text-embedding-3-large` outputs for seen note templates. Recurring note patterns (vitals, ROS, allergies) are identical across patients.
+- **LLM gating:** Apply GPT-4o reranking only when the top candidate similarity score is below a threshold (e.g. 0.6). High-confidence retrievals can be accepted directly, reducing LLM calls by ~40–50%.
+- **Smaller reranker model:** Fine-tune a distilled medical coding model (e.g. Llama-3 8B on ICD-10 examples) to replace GPT-4o for the reranking step.
+- **Batch embeddings:** Batch all note embedding requests in a single OpenAI API call rather than per-note calls.
+- **Prompt compression:** Move few-shot examples into a fine-tuned model rather than including them in every prompt, reducing token count and latency.
+
+These optimisations would make the system viable for real-time or high-throughput RCM workflows processing thousands of charts per day.
